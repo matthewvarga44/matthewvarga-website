@@ -16,6 +16,11 @@ interface BlogPost {
 
 export default function Blog() {
   const [currentPage, setCurrentPage] = React.useState(1);
+  const [newsletterEmail, setNewsletterEmail] = React.useState("");
+  const [newsletterCompany, setNewsletterCompany] = React.useState("");
+  const [newsletterLoading, setNewsletterLoading] = React.useState(false);
+  const [newsletterSubmitted, setNewsletterSubmitted] = React.useState(false);
+  const [newsletterError, setNewsletterError] = React.useState("");
   const postsPerPage = 10;
   
   const blogPosts: BlogPost[] = [
@@ -457,6 +462,67 @@ export default function Blog() {
     window.scrollTo(0, 0);
   };
 
+  const handleNewsletterSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setNewsletterError("");
+
+    if (!newsletterEmail) {
+      setNewsletterError("Please enter a valid email address.");
+      return;
+    }
+
+    setNewsletterLoading(true);
+
+    try {
+      const response = await fetch("/api/subscribe", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          email: newsletterEmail,
+          source: "newsletter",
+          company: newsletterCompany,
+        }),
+      });
+
+      if (response.status === 400) {
+        const data = await response.json().catch(() => null);
+        setNewsletterError(data?.error || "Please enter a valid email address.");
+        return;
+      }
+
+      if (!response.ok) {
+        setNewsletterError("Something went wrong. Please try again.");
+        return;
+      }
+
+      if (!newsletterCompany.trim()) {
+        void fetch("https://formspree.io/f/xpqlzazz", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            email: newsletterEmail,
+            source: "newsletter",
+          }),
+        }).catch(() => {});
+      }
+
+      setNewsletterSubmitted(true);
+      setNewsletterEmail("");
+      setNewsletterCompany("");
+    } catch (err) {
+      console.error("Error subscribing:", err);
+      setNewsletterError("Failed to subscribe. Please try again.");
+    } finally {
+      setNewsletterLoading(false);
+    }
+  };
+
   return (
     <Layout>
       <div className="min-h-screen bg-background">
@@ -573,23 +639,59 @@ export default function Blog() {
             )}
 
             {/* Newsletter CTA */}
-            <form action="https://formspree.io/f/xpqlzazz" method="POST" className="mt-20 bg-gradient-to-r from-slate-900 to-slate-800 rounded-2xl p-12 text-center text-white">
-              <h3 className="text-3xl font-bold mb-4">Stay Updated with Real Estate Insights</h3>
-              <p className="text-lg text-slate-300 mb-8 max-w-2xl mx-auto">
-                Get weekly market analysis, investment strategies, and exclusive tips delivered to your inbox. Join 500+ real estate investors.
-              </p>
-              <div className="flex flex-col gap-4 max-w-md mx-auto items-center">
-                <input
-                  type="email"
-                  name="email"
-                  placeholder="Enter your email"
-                  required
-                  className="w-full px-6 py-3 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-white"
-                />
-                <button type="submit" className="bg-white hover:bg-slate-100 text-slate-900 font-bold py-3 px-8 rounded-lg transition-colors w-full sm:w-auto">
-                  Subscribe
-                </button>
-              </div>
+            <form onSubmit={handleNewsletterSubmit} className="mt-20 bg-gradient-to-r from-slate-900 to-slate-800 rounded-2xl p-12 text-center text-white">
+              {newsletterSubmitted ? (
+                <>
+                  <h3 className="text-3xl font-bold mb-4">You're subscribed</h3>
+                  <p className="text-lg text-slate-300 max-w-2xl mx-auto">
+                    Check your inbox for the next issue.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h3 className="text-3xl font-bold mb-4">Stay Updated with Real Estate Insights</h3>
+                  <p className="text-lg text-slate-300 mb-8 max-w-2xl mx-auto">
+                    Get weekly market analysis, investment strategies, and exclusive tips delivered to your inbox. Join 500+ real estate investors.
+                  </p>
+                  <div className="flex flex-col gap-4 max-w-md mx-auto items-center">
+                    <div aria-hidden="true" className="sr-only">
+                      <label htmlFor="newsletter-company">Company</label>
+                      <input
+                        type="text"
+                        id="newsletter-company"
+                        name="company"
+                        tabIndex={-1}
+                        autoComplete="off"
+                        value={newsletterCompany}
+                        onChange={(e) => setNewsletterCompany(e.target.value)}
+                      />
+                    </div>
+                    <input
+                      type="email"
+                      name="email"
+                      placeholder="Enter your email"
+                      required
+                      value={newsletterEmail}
+                      onChange={(e) => {
+                        setNewsletterEmail(e.target.value);
+                        setNewsletterError("");
+                      }}
+                      disabled={newsletterLoading}
+                      className="w-full px-6 py-3 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-white disabled:opacity-50"
+                    />
+                    {newsletterError && (
+                      <p className="text-sm text-red-300 w-full">{newsletterError}</p>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={newsletterLoading}
+                      className="bg-white hover:bg-slate-100 text-slate-900 font-bold py-3 px-8 rounded-lg transition-colors w-full sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {newsletterLoading ? "Subscribing..." : "Subscribe"}
+                    </button>
+                  </div>
+                </>
+              )}
             </form>
           </div>
         </section>

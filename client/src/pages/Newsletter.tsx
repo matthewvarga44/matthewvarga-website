@@ -10,46 +10,73 @@ export default function Newsletter() {
 
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
+  const [company, setCompany] = useState("");
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!email || !name) {
-      toast.error('Please enter your name and email address');
+      toast.error("Please enter your name and email address");
       return;
     }
 
     setLoading(true);
 
     try {
-      // Submit to Formspree
-      const response = await fetch("https://formspree.io/f/xpqlzazz", {
+      const response = await fetch("/api/subscribe", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Accept: "application/json",
         },
         body: JSON.stringify({
-          email: email,
-          name: name,
+          email,
+          first_name: name,
+          source: "newsletter",
+          company,
         }),
       });
 
-      if (response.ok) {
-        toast.success('Welcome! Check your email for your first newsletter issue.');
-        setSubmitted(true);
-        setEmail("");
-        setName("");
-        setTimeout(() => {
-          setSubmitted(false);
-        }, 5000);
-      } else {
-        toast.error('Something went wrong. Please try again.');
+      if (response.status === 400) {
+        const data = await response.json().catch(() => null);
+        toast.error(data?.error || "Please enter a valid email address.");
+        return;
       }
+
+      if (!response.ok) {
+        toast.error("Something went wrong. Please try again.");
+        return;
+      }
+
+      // Notify Matthew via Formspree, but don't let that decide success.
+      if (!company.trim()) {
+        void fetch("https://formspree.io/f/xpqlzazz", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            email,
+            name,
+            source: "newsletter",
+          }),
+        }).catch(() => {});
+      }
+
+      toast.success("Welcome! Check your email for your first newsletter issue.");
+      setSubmitted(true);
+      setEmail("");
+      setName("");
+      setCompany("");
+      setTimeout(() => {
+        setSubmitted(false);
+      }, 5000);
     } catch (err) {
       console.error("Error subscribing:", err);
-      toast.error('Failed to subscribe. Please try again.');
+      toast.error("Failed to subscribe. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -185,6 +212,18 @@ export default function Newsletter() {
                 </p>
 
                 <form onSubmit={handleSubmit} className="space-y-4">
+                  <div aria-hidden="true" className="sr-only">
+                    <label htmlFor="company">Company</label>
+                    <input
+                      type="text"
+                      id="company"
+                      name="company"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={company}
+                      onChange={(e) => setCompany(e.target.value)}
+                    />
+                  </div>
                   <div>
                     <label htmlFor="name" className="block text-sm font-medium text-foreground mb-2">
                       First Name

@@ -1,5 +1,8 @@
-// Vercel serverless function: adds a Money Roadmap signup to Flodesk.
+// Vercel serverless function: adds a signup to Flodesk.
 // The API key is read from the FLODESK_API_KEY env var and never returned.
+//
+// source "newsletter" adds the subscriber to the Email Newsletter segment only.
+// Missing source or "roadmap" keeps the original Money Roadmap + Newsletter segments.
 
 type Req = {
   method?: string;
@@ -12,11 +15,29 @@ type Res = {
 };
 
 const FLODESK_URL = "https://api.flodesk.com/v1/subscribers";
-const SEGMENT_IDS = [
+const ROADMAP_SEGMENT_IDS = [
   "6aeb8c93a8e60497c27ca58b", // Money Roadmap
   "616db0c9a89c5d166a4890bd", // Email Newsletter
 ];
+const NEWSLETTER_SEGMENT_IDS = [
+  "616db0c9a89c5d166a4890bd", // Email Newsletter
+];
+const ALLOWED_SOURCES = new Set(["", "roadmap", "newsletter"]);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function filledHoneypot(value: unknown): boolean {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+function readName(body: Record<string, unknown>): string {
+  const raw =
+    typeof body.first_name === "string"
+      ? body.first_name
+      : typeof body.name === "string"
+        ? body.name
+        : "";
+  return raw.trim().slice(0, 100);
+}
 
 export default async function handler(req: Req, res: Res) {
   res.setHeader("Cache-Control", "no-store");
@@ -36,14 +57,19 @@ export default async function handler(req: Req, res: Res) {
     return res.status(400).json({ ok: false, error: "Invalid request" });
   }
 
-  // Honeypot: real people never fill this hidden field.
-  if (typeof body.website === "string" && body.website.trim() !== "") {
+  // Honeypot: real people never fill these hidden fields.
+  // "website" is used by the Roadmap form; "company" by the newsletter forms.
+  if (filledHoneypot(body.website) || filledHoneypot(body.company)) {
     return res.status(200).json({ ok: true });
   }
 
+  const source = typeof body.source === "string" ? body.source.trim().toLowerCase() : "";
+  if (!ALLOWED_SOURCES.has(source)) {
+    return res.status(400).json({ ok: false, error: "Invalid request" });
+  }
+
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-  const firstName =
-    typeof body.first_name === "string" ? body.first_name.trim().slice(0, 100) : "";
+  const firstName = readName(body);
 
   if (!email || email.length > 254 || !EMAIL_RE.test(email)) {
     return res.status(400).json({ ok: false, error: "Please enter a valid email address." });
@@ -55,7 +81,8 @@ export default async function handler(req: Req, res: Res) {
     return res.status(500).json({ ok: false, error: "Signup is temporarily unavailable." });
   }
 
-  const payload: Record<string, unknown> = { email, segment_ids: SEGMENT_IDS };
+  const segment_ids = source === "newsletter" ? NEWSLETTER_SEGMENT_IDS : ROADMAP_SEGMENT_IDS;
+  const payload: Record<string, unknown> = { email, segment_ids };
   if (firstName) payload.first_name = firstName;
 
   try {

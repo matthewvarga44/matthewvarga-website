@@ -66,16 +66,15 @@ export default function Resources() {
       items: [
         {
           title: "Property Analysis Calculator",
-          description: "Complete spreadsheet to analyze real estate investment opportunities. Calculate cap rate, cash-on-cash return, NOI, and more. Includes sample data to get you started.",
+          description: "A simple buy-and-hold rental deal calculator. Enter a property's price, financing, rent and expenses to see monthly cash flow, cash-on-cash return, cap rate and GRM. Includes a sample deal and a How It Works tab.",
           icon: <Calculator className="h-8 w-8" />,
-          value: "Value: $200+",
           downloadUrl: "/Property-Analysis-Calculator.xlsx",
           features: [
-            "Property information & financing",
-            "Income analysis & projections",
-            "Expense tracking & calculations",
-            "Cash flow analysis",
-            "Investment metrics (Cap Rate, ROI, GRM)"
+            "Purchase price, financing and expense inputs",
+            "Monthly and annual cash flow",
+            "Cash-on-cash return, cap rate and GRM",
+            "Sample long-term rental deal",
+            "How It Works tab"
           ]
         },
         {
@@ -238,9 +237,11 @@ export default function Resources() {
                     <CardHeader className="bg-primary/5 pb-4">
                       <div className="flex items-start justify-between mb-4">
                         <div className="text-secondary">{resource.icon}</div>
-                        <span className="text-sm font-bold text-secondary bg-secondary/10 px-3 py-1 rounded-full">
-                          {resource.value}
-                        </span>
+                        {resource.value && (
+                          <span className="text-sm font-bold text-secondary bg-secondary/10 px-3 py-1 rounded-full">
+                            {resource.value}
+                          </span>
+                        )}
                       </div>
                       <CardTitle className="text-lg text-primary">
                         {resource.title}

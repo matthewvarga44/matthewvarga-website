@@ -8,7 +8,7 @@ import Layout from "@/components/Layout";
 const resources = [
   {
     title: "Buy and Hold Deal Analysis Calculator",
-    description: "Analyze buy-and-hold rental deals with precision. Run numbers, calculate cash flow, ROI, and cap rates instantly. The exact tool I use to evaluate every investment opportunity.",
+    description: "A simple buy-and-hold rental calculator. Run the numbers on a deal to see monthly cash flow, cash-on-cash return, cap rate and GRM.",
     icon: <Download className="h-6 w-6" />,
     href: "/Property-Analysis-Calculator.xlsx"
   },
